@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Misi Kimia: Tatanama Alkana, Alkena & Alkuna</title>
+    <style>
+        /* Reset & Base Styling (Offline System Fonts) */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #0b1120;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 16:9 Fixed Aspect Ratio Container with Fluid Scaling */
+        #game-wrapper {
+            width: 100vw;
+            height: 56.25vw; /* 16:9 ratio */
+            max-height: 100vh;
+            max-width: 177.78vh; /* 16:9 ratio */
+            position: relative;
+            background: radial-gradient(circle at top right, #1e293b, #0f172a 70%);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+            border: 2px solid #334155;
+            border-radius: 12px;
+            overflow: hidden;
+            container-type: inline-size; /* Enables cqw/cqh scaling */
+        }
+
+        /* Fallback scaling via CSS custom property updated by JS */
+        :root {
+            --scale: 1;
+        }
+
+        /* Screen Management (SPA) */
+        .screen {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            padding: 2.5% 3.5%;
+            animation: fadeIn 0.35s ease-out;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(56, 189, 248, 0.8); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+
+        .shake {
+            animation: shake 0.35s ease-in-out;
+        }
+
+        /* Typography scaled proportionally to 16:9 container width */
+        h1 { font-size: clamp(1.5rem, 3.6cqw, 3.5rem); font-weight: 800; line-height: 1.15; }
+        h2 { font-size: clamp(1.2rem, 2.4cqw, 2.4rem); font-weight: 700; line-height: 1.2; }
+        h3 { font-size: clamp(1rem, 1.7cqw, 1.7rem); font-weight: 700; }
+        p, li, span, div { font-size: clamp(0.85rem, 1.35cqw, 1.35rem); line-height: 1.45; }
+        .small-text { font-size: clamp(0.75rem, 1.1cqw, 1.1rem); }
+
+        /* Buttons - Large, Touch-Friendly, High Contrast */
+        .btn {
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            color: #ffffff;
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            padding: 1.2% 2.8%;
+            font-size: clamp(0.95rem, 1.5cqw, 1.5rem);
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform 0.12s ease, background 0.2s ease;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+            min-height: 44px;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #059669, #10b981);
+            border-color: #6ee7b7;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #d97706, #f59e0b);
+            border-color: #fcd34d;
+            color: #0f172a;
+        }
+
+        .btn-outline {
+            background: rgba(30, 41, 59, 0.85);
+            border: 2px solid #64748b;
+            color: #e2e8f0;
+            box-shadow: none;
+        }
+
+        .btn-outline.selected {
+            background: #1d4ed8;
+            border-color: #60a5fa;
+            color: #ffffff;
+        }
+
+        /* Top HUD Bar */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1.5px solid #334155;
+            border-radius: 12px;
+            padding: 1% 2%;
+            margin-bottom: 1.8%;
+        }
+
+        .pathway {
+            display: flex;
+            align-items: center;
+            gap: 1.2cqw;
+        }
+
+        .step-node {
+            display: flex;
+            align-items: center;
+            gap: 0.6cqw;
+            padding: 0.5% 1.2cqw;
+            border-radius: 999px;
+            background: #1e293b;
+            border: 2px solid #475569;
+            color: #94a3b8;
+            font-weight: 700;
+            font-size: clamp(0.75rem, 1.15cqw, 1.15rem);
+        }
+
+        .step-node.active {
+            background: #0369a1;
+            border-color: #38bdf8;
+            color: #ffffff;
+            animation: pulseGlow 2s infinite;
+        }
+
+        .step-node.done {
+            background: #065f46;
+            border-color: #34d399;
+            color: #ecfdf5;
+        }
+
+        .step-line {
+            width: 2.5cqw;
+            height: 3px;
+            background: #334155;
+        }
+
+        .step-line.done {
+            background: #34d399;
+        }
+
+        .hud-stats {
+            display: flex;
+            align-items: center;
+            gap: 1.5cqw;
+        }
+
+        .badge {
+            background: #1e293b;
+            border: 1.5px solid #475569;
+            padding: 0.5% 1.2cqw;
+            border-radius: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge-score {
+            border-color: #fbbf24;
+            color: #fde047;
+        }
+
+        /* Layout Cards */
+        .card {
+            background: rgba(30, 41, 59, 0.85);
+            border: 2px solid #334155;
+            border-radius: 16px;
+            padding: 2%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2%;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2%;
+        }
+
+        /* Title Screen Specifics */
+        .hero-layout {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 3%;
+            height: 100%;
+            align-items: center;
+        }
+
+        .tag-pill {
+            display: inline-block;
+            background: rgba(56, 189, 248, 0.15);
+            border: 1.5px solid #38bdf8;
+            color: #7dd3fc;
+            padding: 0.6% 1.6%;
+            border-radius: 999px;
+            font-weight: 700;
+            margin-bottom: 1.5%;
+        }
+
+        .tp-box {
+            background: rgba(15, 23, 42, 0.75);
+            border-left: 4px solid #34d399;
+            padding: 1.8% 2.2%;
+            border-radius: 0 12px 12px 0;
+            margin: 2% 0 3% 0;
+        }
+
+        /* Interactive Molecule Visual Container */
+        .molecule-stage {
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2%;
+            position: relative;
+            flex: 1;
+        }
+
+        .molecule-svg {
+            width: 100%;
+            height: auto;
+            max-height: 24cqw;
+        }
+
+        /* Mission 1: Drag & Drop / Tap-to-Place */
+        .dnd-pool {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.2cqw;
+            justify-content: center;
+            padding: 1.5%;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            border: 1.5px dashed #475569;
+        }
+
+        .drag-item {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border: 2px solid #38bdf8;
+            color: #f8fafc;
+            padding: 1% 1.8cqw;
+            border-radius: 10px;
+            font-weight: 700;
+            cursor: grab;
+            touch-action: none;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            transition: transform 0.15s, border-color 0.15s;
+        }
+
+        .drag-item.selected-token {
+            border-color: #fbbf24;
+            background: #1e3a8a;
+            transform: scale(1.06);
+        }
+
+        .drag-item.used {
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        .drop-buckets {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5cqw;
+            flex: 1;
+            margin-top: 1.5%;
+        }
+
+        .drop-zone {
+            background: rgba(15, 23, 42, 0.8);
+            border: 2.5px dashed #64748b;
+            border-radius: 14px;
+            padding: 1.5%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .drop-zone.drag-over, .drop-zone.ready-target {
+            border-color: #38bdf8;
+            background: rgba(14, 165, 233, 0.12);
+        }
+
+        .drop-zone-header {
+            text-align: center;
+            padding-bottom: 1%;
+            border-bottom: 1px solid #334155;
+            width: 100%;
+            margin-bottom: 1%;
+        }
+
+        .dropped-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6cqw;
+            width: 100%;
+            overflow-y: auto;
+        }
+
+        .dropped-chip {
+            background: #065f46;
+            border: 1.5px solid #34d399;
+            color: #ffffff;
+            padding: 0.7% 1cqw;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+            font-size: clamp(0.8rem, 1.15cqw, 1.15rem);
+        }
+
+        /* Mission 2: Interactive Carbon Node Clicker */
+        .carbon-node {
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+        .carbon-node:active {
+            transform: scale(0.92);
+        }
+
+        /* Mission 3: IUPAC Name Builder */
+        .name-slots {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 0.8cqw;
+            background: #0f172a;
+            border: 2px solid #38bdf8;
+            border-radius: 12px;
+            padding: 1.5% 2%;
+            min-height: 14%;
+        }
+
+        .slot-box {
+            min-width: 9cqw;
+            padding: 0.8% 1.4cqw;
+            border-radius: 8px;
+            border: 2px dashed #64748b;
+            text-align: center;
+            font-weight: 800;
+            color: #94a3b8;
+            background: #1e293b;
+        }
+
+        .slot-box.filled {
+            border-style: solid;
+            border-color: #34d399;
+            color: #ffffff;
+            background: #064e3b;
+        }
+
+        .option-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1cqw;
+        }
+
+        /* Feedback Modal / Toast Banner */
+        #feedback-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.78);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            padding: 4%;
+        }
+
+        #feedback-overlay.show {
+            display: flex;
+            animation: fadeIn 0.2s ease-out;
+        }
+
+        .feedback-card {
+            background: #1e293b;
+            border: 3px solid #38bdf8;
+            border-radius: 18px;
+            padding: 3% 4%;
+            max-width: 65%;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.7);
+        }
+
+        .feedback-card.success { border-color: #10b981; }
+        .feedback-card.error { border-color: #ef4444; }
+
+        /* Offline Asset Preview Badge */
+        .asset-fallback {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- =========================================================
+         1. HALAMAN PEMBUKA (OPENING SCREEN)
+         ========================================================= -->
+    <section id="screen-start" class="screen active">
+        <div class="hero-layout">
+            <div>
+                <span class="tag-pill">KIMIA • FASE F / KELAS XI</span>
+                <h1 style="color: #38bdf8; margin-bottom: 1%;">LABORATORIUM HIDROKARBON</h1>
+                <h2 style="color: #f8fafc; margin-bottom: 1.5%;">Misi Penjelajah Tatanama Alkana, Alkena & Alkuna</h2>
+                <p style="color: #cbd5e1;">
+                    <strong>Tema Gim:</strong> Petualangan Detektif Molekul di Pusat Riset Kimia Organik. Bantu tim ilmuwan mengidentifikasi, menomori rantai karbon, dan memberi nama IUPAC senyawa hidrokarbon secara tepat!
+                </p>
+                <div class="tp-box">
+                    <h3 style="color: #34d399; margin-bottom: 0.5%;">Tujuan Pembelajaran:</h3>
+                    <p style="color: #e2e8f0;">
+                        Peserta didik mampu membedakan struktur senyawa alkana, alkena, dan alkuna serta menentukan nama senyawa hidrokarbon rantai lurus maupun bercabang sesuai aturan IUPAC secara tepat.
+                    </p>
+                </div>
+                <div style="display: flex; gap: 1.5cqw; align-items: center;">
+                    <button class="btn" onclick="goToScreen('screen-instructions')">
+                        <span>MULAI MISI</span>
+                        <span>▶</span>
+                    </button>
+                    <button id="btn-sound-toggle" class="btn btn-outline" onclick="toggleAudio()">
+                        <span id="sound-icon">🔊</span>
+                        <span id="sound-label">Suara: Aktif</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Vector Illustration + Offline Relative Asset Fallback -->
+            <div class="molecule-stage" style="height: 82%;">
+                <img src="./assets/hero-alkana.png" alt="Ilustrasi Molekul Hidrokarbon" class="asset-fallback" onerror="this.style.display='none'">
+                <svg viewBox="0 0 360 300" style="width: 92%; height: auto;">
+                    <defs>
+                        <radialGradient id="gradC" cx="35%" cy="35%" r="65%">
+                            <stop offset="0%" stop-color="#475569"/>
+                            <stop offset="100%" stop-color="#0f172a"/>
+                        </radialGradient>
+                        <radialGradient id="gradH" cx="35%" cy="35%" r="65%">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="100%" stop-color="#0284c7"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Decorative Orbit Rings -->
+                    <circle cx="180" cy="150" r="115" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="6 6"/>
+                    <circle cx="180" cy="150" r="80" fill="none" stroke="#334155" stroke-width="1.5"/>
+                    <!-- Bonds -->
+                    <line x1="120" y1="150" x2="240" y2="150" stroke="#94a3b8" stroke-width="8" stroke-linecap="round"/>
+                    <line x1="120" y1="150" x2="75" y2="95" stroke="#64748b" stroke-width="5"/>
+                    <line x1="120" y1="150" x2="75" y2="205" stroke="#64748b" stroke-width="5"/>
+                    <line x1="120" y1="150" x2="120" y2="75" stroke="#64748b" stroke-width="5"/>
+                    <line x1="240" y1="150" x2="285" y2="95" stroke="#64748b" stroke-width="5"/>
+                    <line x1="240" y1="150" x2="285" y2="205" stroke="#64748b" stroke-width="5"/>
+                    <line x1="240" y1="150" x2="240" y2="225" stroke="#64748b" stroke-width="5"/>
+                    <!-- Hydrogen Atoms -->
+                    <circle cx="75" cy="95" r="16" fill="url(#gradH)"/><text x="75" y="100" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">H</text>
+                    <circle cx="75" cy="205" r="16" fill="url(#gradH)"/><text x="75" y="210" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">H</text>
+                    <circle cx="120" cy="75" r="16" fill="url(#gradH)"/><text x="120" y="80" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">H</text>
+                    <circle cx="285" cy="95" r="16" fill="url(#gradH)"/><text x="285" y="100" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">H</text>
+                    <circle cx="285" cy="205" r="16" fill="url(#gradH)"/><text x="285" y="210" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">H</text>
+                    <circle cx="240" cy="225" r="16" fill="url(#gradH)"/><text x="240" y="230" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">H</text>
+                    <!-- Carbon Atoms -->
+                    <circle cx="120" cy="150" r="28" fill="url(#gradC)" stroke="#38bdf8" stroke-width="3"/><text x="120" y="157" text-anchor="middle" fill="#fff" font-weight="bold" font-size="20">C</text>
+                    <circle cx="240" cy="150" r="28" fill="url(#gradC)" stroke="#38bdf8" stroke-width="3"/><text x="240" y="157" text-anchor="middle" fill="#fff" font-weight="bold" font-size="20">C</text>
+                    <rect x="85" y="258" width="190" height="28" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+                    <text x="180" y="277" text-anchor="middle" fill="#7dd3fc" font-weight="bold" font-size="14">ETANA (C₂H₆)</text>
+                </svg>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         2. INSTRUKSI PERMAINAN (INSTRUCTIONS SCREEN)
+         ========================================================= -->
+    <section id="screen-instructions" class="screen">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5%;">
+            <div>
+                <span class="tag-pill" style="margin-bottom: 0.5%;">PANDUAN MISI</span>
+                <h2>Alur & Cara Bermain</h2>
+            </div>
+            <button class="btn btn-outline" onclick="goToScreen('screen-start')">◀ Kembali</button>
+        </div>
+
+        <div class="grid-3" style="flex: 1; margin-bottom: 2%;">
+            <div class="card" style="border-top: 5px solid #38bdf8;">
+                <div style="font-size: 2.2cqw; margin-bottom: 1%;">🧪 MISI 1</div>
+                <h3 style="color: #38bdf8; margin-bottom: 1%;">Klasifikasi Hidrokarbon</h3>
+                <p style="color: #cbd5e1; flex: 1;">
+                    Kelompokkan rumus molekul & struktur ke dalam wadah <strong>Alkana</strong> (ikatan tunggal, CₙH₂ₙ₊₂), <strong>Alkena</strong> (rangkap dua, CₙH₂ₙ), atau <strong>Alkuna</strong> (rangkap tiga, CₙH₂ₙ₋₂).
+                </p>
+                <p class="small-text" style="color: #94a3b8; margin-top: 1%;">💡 Bisa seret (drag) atau ketuk kartu lalu ketuk wadah tujuan.</p>
+            </div>
+
+            <div class="card" style="border-top: 5px solid #fbbf24;">
+                <div style="font-size: 2.2cqw; margin-bottom: 1%;">🔢 MISI 2</div>
+                <h3 style="color: #fbbf24; margin-bottom: 1%;">Jejak Rantai Utama</h3>
+                <p style="color: #cbd5e1; flex: 1;">
+                    Ketuk atom Karbon (C) secara berurutan dari <strong>nomor 1</strong> untuk menentukan rantai terpanjang dengan nomor cabang atau ikatan rangkap terkecil!
+                </p>
+                <p class="small-text" style="color: #94a3b8; margin-top: 1%;">💡 Perhatikan posisi ikatan rangkap dan gugus alkil.</p>
+            </div>
+
+            <div class="card" style="border-top: 5px solid #34d399;">
+                <div style="font-size: 2.2cqw; margin-bottom: 1%;">🏷️ MISI 3</div>
+                <h3 style="color: #34d399; margin-bottom: 1%;">Perakit Nama IUPAC</h3>
+                <p style="color: #cbd5e1; flex: 1;">
+                    Analisis struktur senyawa yang tampil di layar, lalu susun komponen nama IUPAC-nya (posisi cabang, nama cabang, posisi rangkap, dan rantai induk) secara akurat.
+                </p>
+                <p class="small-text" style="color: #94a3b8; margin-top: 1%;">💡 Skor maksimal 300 poin dari 3 misi beruntun.</p>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(15,23,42,0.8); padding: 1.2% 2%; border-radius: 12px; border: 1.5px solid #334155;">
+            <p style="color: #e2e8f0;">
+                <strong>Aturan Skor:</strong> Jawaban benar langsung memberi poin penuh (+100 per misi). Kesalahan akan memberi petunjuk langsung untuk perbaikan.
+            </p>
+            <button class="btn btn-success" onclick="startGame()">
+                <span>MULAI MISI 1</span>
+                <span>🚀</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SHARED HUD TEMPLATE (Rendered inside Missions 1, 2, 3)
+         ========================================================= -->
+    <!-- =========================================================
+         3. MISI / TANTANGAN 1: KLASIFIKASI ALKANA, ALKENA, ALKUNA
+         ========================================================= -->
+    <section id="screen-mission-1" class="screen">
+        <div class="hud">
+            <div class="pathway">
+                <div class="step-node active">1. Klasifikasi</div>
+                <div class="step-line"></div>
+                <div class="step-node">2. Rantai Utama</div>
+                <div class="step-line"></div>
+                <div class="step-node">3. Nama IUPAC</div>
+            </div>
+            <div class="hud-stats">
+                <div class="badge"><span>Misi 1 / 3</span></div>
+                <div class="badge badge-score"><span>⭐ Skor:</span><span class="score-display">0</span></div>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1%;">
+            <div>
+                <h3 style="color: #38bdf8;">Misi 1: Pemilahan Sampel Hidrokarbon</h3>
+                <p class="small-text" style="color: #cbd5e1;">Seret (drag) atau ketuk kartu sampel lalu ketuk wadah golongan yang tepat (6 sampel).</p>
+            </div>
+            <button class="btn btn-outline small-text" style="padding: 0.7% 1.5%;" onclick="resetMission1()">↺ Ulangi Misi 1</button>
+        </div>
+
+        <!-- Draggable / Tappable Cards Pool -->
+        <div id="m1-pool" class="dnd-pool"></div>
+
+        <!-- 3 Target Buckets -->
+        <div class="drop-buckets">
+            <div class="drop-zone" data-group="alkana" onclick="handleZoneTap('alkana')">
+                <div class="drop-zone-header">
+                    <h3 style="color: #38bdf8;">ALKANA</h3>
+                    <span class="small-text" style="color: #94a3b8;">Tunggal (CₙH₂ₙ₊₂)</span>
+                </div>
+                <div id="zone-alkana" class="dropped-list"></div>
+            </div>
+
+            <div class="drop-zone" data-group="alkena" onclick="handleZoneTap('alkena')">
+                <div class="drop-zone-header">
+                    <h3 style="color: #fbbf24;">ALKENA</h3>
+                    <span class="small-text" style="color: #94a3b8;">Rangkap 2 (CₙH₂ₙ)</span>
+                </div>
+                <div id="zone-alkena" class="dropped-list"></div>
+            </div>
+
+            <div class="drop-zone" data-group="alkuna" onclick="handleZoneTap('alkuna')">
+                <div class="drop-zone-header">
+                    <h3 style="color: #f472b6;">ALKUNA</h3>
+                    <span class="small-text" style="color: #94a3b8;">Rangkap 3 (CₙH₂ₙ₋₂)</span>
+                </div>
+                <div id="zone-alkuna" class="dropped-list"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         4. MISI / TANTANGAN 2: PENOMORAN RANTAI UTAMA (KLIK OBJEK)
+         ========================================================= -->
+    <section id="screen-mission-2" class="screen">
+        <div class="hud">
+            <div class="pathway">
+                <div class="step-node done">✓ Klasifikasi</div>
+                <div class="step-line done"></div>
+                <div class="step-node active">2. Rantai Utama</div>
+                <div class="step-line"></div>
+                <div class="step-node">3. Nama IUPAC</div>
+            </div>
+            <div class="hud-stats">
+                <div class="badge"><span>Misi 2 / 3 • Soal <span id="m2-q-num">1</span>/2</span></div>
+                <div class="badge badge-score"><span>⭐ Skor:</span><span class="score-display">0</span></div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <!-- Left: Interactive SVG Carbon Chain -->
+            <div class="molecule-stage">
+                <div style="position: absolute; top: 3%; left: 3%; background: rgba(30,41,59,0.9); padding: 0.8% 1.5%; border-radius: 8px; border: 1px solid #475569;">
+                    <span id="m2-type-badge" class="small-text" style="font-weight: 700; color: #fbbf24;">ALKENA</span>
+                </div>
+                <svg id="m2-svg" viewBox="0 0 460 280" class="molecule-svg"></svg>
+                <p class="small-text" style="color: #94a3b8; margin-top: 1%;">Ketuk bulatan atom C secara berurutan mulai dari atom C nomor 1!</p>
+            </div>
+
+            <!-- Right: Instructions & Status -->
+            <div class="card" style="justify-content: space-between;">
+                <div>
+                    <h3 style="color: #fbbf24; margin-bottom: 1.5%;">Misi 2: Penomoran Rantai Induk</h3>
+                    <p id="m2-prompt" style="color: #f8fafc; margin-bottom: 2%;">
+                        Tentukan urutan penomoran rantai terpanjang yang mengandung ikatan rangkap dengan nomor serendah mungkin!
+                    </p>
+                    <div style="background: #0f172a; padding: 2%; border-radius: 10px; border: 1.5px solid #334155;">
+                        <p class="small-text" style="color: #94a3b8; margin-bottom: 1%;">Urutan Atom C Dipilih:</p>
+                        <div id="m2-sequence-display" style="font-weight: 800; color: #38bdf8; min-height: 2cqw;">
+                            Belum ada atom dipilih (Klik C1)
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 1.2cqw;">
+                    <button class="btn btn-outline" style="flex: 1;" onclick="resetMission2Step()">↺ Reset Pilihan</button>
+                    <button class="btn btn-success" style="flex: 1.5;" onclick="checkMission2()">✓ Periksa Urutan</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         5. MISI / TANTANGAN 3: MENYUSUN NAMA IUPAC (PUZZLE / PILIHAN)
+         ========================================================= -->
+    <section id="screen-mission-3" class="screen">
+        <div class="hud">
+            <div class="pathway">
+                <div class="step-node done">✓ Klasifikasi</div>
+                <div class="step-line done"></div>
+                <div class="step-node done">✓ Rantai Utama</div>
+                <div class="step-line done"></div>
+                <div class="step-node active">3. Nama IUPAC</div>
+            </div>
+            <div class="hud-stats">
+                <div class="badge"><span>Misi 3 / 3 • Soal <span id="m3-q-num">1</span>/2</span></div>
+                <div class="badge badge-score"><span>⭐ Skor:</span><span class="score-display">0</span></div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <!-- Left: Structure Display -->
+            <div class="molecule-stage">
+                <svg id="m3-svg" viewBox="0 0 460 280" class="molecule-svg"></svg>
+                <p id="m3-hint-formula" style="color: #7dd3fc; font-weight: 700; margin-top: 1%;">Rumus Struktur Terkondensasi</p>
+            </div>
+
+            <!-- Right: Name Assembler -->
+            <div class="card" style="justify-content: space-between;">
+                <div>
+                    <h3 style="color: #34d399; margin-bottom: 1%;">Misi 3: Rakit Nama Senyawa IUPAC</h3>
+                    <p id="m3-instruction" class="small-text" style="color: #cbd5e1; margin-bottom: 1.5%;">
+                        Pilih kepingan nama di bawah untuk mengisi slot nama IUPAC yang benar:
+                    </p>
+
+                    <!-- Name Slots -->
+                    <div id="m3-slots" class="name-slots"></div>
+                </div>
+
+                <!-- Token Bank -->
+                <div>
+                    <p class="small-text" style="color: #94a3b8; margin-bottom: 1%;">Pilihan Komponen Nama:</p>
+                    <div id="m3-tokens" class="option-grid"></div>
+                </div>
+
+                <div style="display: flex; gap: 1.2cqw; margin-top: 1.5%;">
+                    <button class="btn btn-outline" style="flex: 1;" onclick="resetMission3Step()">↺ Hapus</button>
+                    <button class="btn btn-success" style="flex: 1.5;" onclick="checkMission3()">✓ Validasi Nama</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         6 & 7. HASIL AKHIR & SKOR AKHIR (FINAL SUMMARY & SCORE)
+         ========================================================= -->
+    <section id="screen-result" class="screen">
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center;">
+            <span class="tag-pill" style="border-color: #fbbf24; color: #fde047;">LAPORAN HASIL MISI</span>
+            <h1 id="result-title" style="color: #34d399; margin-bottom: 1%;">MISI SELESAI!</h1>
+            <p id="result-subtitle" style="color: #cbd5e1; max-width: 70%; margin-bottom: 2%;">
+                Kamu telah menyelesaikan seluruh rangkaian eksplorasi tatanama senyawa alkana, alkena, dan alkuna.
+            </p>
+
+            <!-- Score Display Box -->
+            <div class="card" style="width: 68%; border: 2.5px solid #fbbf24; background: rgba(15, 23, 42, 0.9); margin-bottom: 2.5%;">
+                <div style="display: flex; justify-content: space-around; align-items: center; padding: 1% 0;">
+                    <div>
+                        <p class="small-text" style="color: #94a3b8;">SKOR AKHIR KAMU</p>
+                        <div id="final-score-value" style="font-size: clamp(2rem, 4.5cqw, 4.5rem); font-weight: 900; color: #fde047;">0</div>
+                        <p class="small-text" style="color: #94a3b8;">dari maksimal 300 poin</p>
+                    </div>
+                    <div style="width: 2px; height: 8cqw; background: #334155;"></div>
+                    <div style="text-align: left;">
+                        <p style="margin-bottom: 0.6%;">✅ <strong>Misi 1 (Klasifikasi):</strong> <span id="res-m1" style="color: #34d399;">0</span> pts</p>
+                        <p style="margin-bottom: 0.6%;">✅ <strong>Misi 2 (Rantai Utama):</strong> <span id="res-m2" style="color: #34d399;">0</span> pts</p>
+                        <p style="margin-bottom: 0.6%;">✅ <strong>Misi 3 (Nama IUPAC):</strong> <span id="res-m3" style="color: #34d399;">0</span> pts</p>
+                        <p style="margin-top: 1%; color: #38bdf8;"><strong>Predikat:</strong> <span id="res-grade">Ahli Kimia Muda</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 2cqw;">
+                <button class="btn btn-outline" onclick="goToScreen('screen-start')">🏠 Halaman Utama</button>
+                <button class="btn btn-success" onclick="startGame()">🔄 Mainkan Ulang Misi</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         DIRECT FEEDBACK MODAL OVERLAY
+         ========================================================= -->
+    <div id="feedback-overlay">
+        <div id="feedback-card" class="feedback-card">
+            <div id="fb-icon" style="font-size: clamp(2rem, 4cqw, 4rem); margin-bottom: 1%;">🎉</div>
+            <h2 id="fb-title" style="margin-bottom: 1%;">Tepat Sekali!</h2>
+            <p id="fb-message" style="color: #e2e8f0; margin-bottom: 2.5%;">Penjelasan ilmiah akan muncul di sini.</p>
+            <button id="fb-btn" class="btn" onclick="closeFeedback()">Lanjutkan</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* =========================================================================
+       1. WEB AUDIO SYNTHESIZER (100% OFFLINE SOUND EFFECTS - NO EXTERNAL FILES)
+       ========================================================================= */
+    let audioEnabled = true;
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(type) {
+        if (!audioEnabled) return;
+        try {
+            initAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            } else if (type === 'correct') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now); // C5
+                osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.linearRampToValueAtTime(150, now + 0.28);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'win') {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.frequency.setValueAtTime(freq, now + idx * 0.12);
+                    g.gain.setValueAtTime(0.18, now + idx * 0.12);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.4);
+                    o.start(now + idx * 0.12);
+                    o.stop(now + idx * 0.12 + 0.4);
+                });
+            }
+        } catch (e) {
+            // Ignore audio errors on restricted devices
+        }
+    }
+
+    function toggleAudio() {
+        audioEnabled = !audioEnabled;
+        document.getElementById('sound-icon').textContent = audioEnabled ? '🔊' : '🔇';
+        document.getElementById('sound-label').textContent = audioEnabled ? 'Suara: Aktif' : 'Suara: Nonaktif';
+        if (audioEnabled) playSound('click');
+    }
+
+    /* =========================================================================
+       2. GLOBAL GAME STATE & NAVIGATION
+       ========================================================================= */
+    const gameState = {
+        scores: { m1: 0, m2: 0, m3: 0 },
+        m1PlacedCount: 0,
+        m1Mistakes: 0,
+        selectedM1Token: null,
+        m2Step: 0,
+        m2SelectedNodes: [],
+        m2Mistakes: 0,
+        m3Step: 0,
+        m3ChosenTokens: [],
+        m3Mistakes: 0,
+        feedbackCallback: null
+    };
+
+    function getTotalScore() {
+        return gameState.scores.m1 + gameState.scores.m2 + gameState.scores.m3;
+    }
+
+    function updateScoreDisplays() {
+        const total = getTotalScore();
+        document.querySelectorAll('.score-display').forEach(el => {
+            el.textContent = total;
+        });
+    }
+
+    function goToScreen(screenId) {
+        playSound('click');
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        updateScoreDisplays();
+    }
+
+    function showFeedback(isSuccess, title, message, callback) {
+        const overlay = document.getElementById('feedback-overlay');
+        const card = document.getElementById('feedback-card');
+        const icon = document.getElementById('fb-icon');
+        const titleEl = document.getElementById('fb-title');
+        const msgEl = document.getElementById('fb-message');
+        const btnEl = document.getElementById('fb-btn');
+
+        card.className = 'feedback-card ' + (isSuccess ? 'success' : 'error');
+        icon.textContent = isSuccess ? '🎉' : '⚠️';
+        titleEl.textContent = title;
+        titleEl.style.color = isSuccess ? '#34d399' : '#f87171';
+        msgEl.textContent = message;
+        btnEl.className = 'btn ' + (isSuccess ? 'btn-success' : 'btn-warning');
+        btnEl.textContent = isSuccess ? 'Lanjutkan Misi ▶' : 'Coba Perbaiki ↺';
+
+        gameState.feedbackCallback = callback || null;
+        overlay.classList.add('show');
+    }
+
+    function closeFeedback() {
+        playSound('click');
+        document.getElementById('feedback-overlay').classList.remove('show');
+        if (typeof gameState.feedbackCallback === 'function') {
+            const cb = gameState.feedbackCallback;
+            gameState.feedbackCallback = null;
+            cb();
+        }
+    }
+
+    function startGame() {
+        gameState.scores = { m1: 0, m2: 0, m3: 0 };
+        updateScoreDisplays();
+        initMission1();
+        goToScreen('screen-mission-1');
+    }
+
+    /* =========================================================================
+       3. MISI 1 LOGIC: DRAG & DROP + TAP-TO-PLACE KLASIFIKASI
+       ========================================================================= */
+    const m1Samples = [
+        { id: 's1', label: 'C₃H₈ (Propana)', group: 'alkana', info: 'Memenuhi rumus CₙH₂ₙ₊₂ (n=3 → H=8), ikatan tunggal.' },
+        { id: 's2', label: 'CH₂=CH-CH₃', group: 'alkena', info: 'Memiliki 1 ikatan rangkap dua (C=C), termasuk alkena.' },
+        { id: 's3', label: 'C₄H₆ (Butuna)', group: 'alkuna', info: 'Memenuhi rumus CₙH₂ₙ₋₂ (n=4 → H=6), ikatan rangkap tiga.' },
+        { id: 's4', label: 'CH₃-CH₂-CH₂-CH₃', group: 'alkana', info: 'Semua ikatan antar karbon tunggal (n-butana).' },
+        { id: 's5', label: 'C₅H₁₀ (Pentena)', group: 'alkena', info: 'Memenuhi rumus umum alkena CₙH₂ₙ (n=5 → H=10).' },
+        { id: 's6', label: 'HC≡C-CH₃ (Propuna)', group: 'alkuna', info: 'Memiliki ikatan rangkap tiga (C≡C), termasuk alkuna.' }
+    ];
+
+    function initMission1() {
+        gameState.m1PlacedCount = 0;
+        gameState.m1Mistakes = 0;
+        gameState.selectedM1Token = null;
+
+        const pool = document.getElementById('m1-pool');
+        pool.innerHTML = '';
+        ['alkana', 'alkena', 'alkuna'].forEach(g => {
+            document.getElementById('zone-' + g).innerHTML = '';
+        });
+
+        // Shuffle samples
+        const shuffled = [...m1Samples].sort(() => Math.random() - 0.5);
+        shuffled.forEach(item => {
+            const el = document.createElement('div');
+            el.className = 'drag-item';
+            el.id = item.id;
+            el.textContent = item.label;
+            el.draggable = true;
+
+            // Desktop Drag events
+            el.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', item.id);
+                selectM1Card(item.id);
+            });
+
+            // Touch / Click selection (universal mobile + mouse fallback)
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                playSound('click');
+                selectM1Card(item.id);
+            });
+
+            pool.appendChild(el);
+        });
+
+        // Setup Drop Zones
+        document.querySelectorAll('.drop-zone').forEach(zone => {
+            zone.ondragover = (e) => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            };
+            zone.ondragleave = () => {
+                zone.classList.remove('drag-over');
+            };
+            zone.ondrop = (e) => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                const id = e.dataTransfer.getData('text/plain') || gameState.selectedM1Token;
+                if (id) placeM1Item(id, zone.dataset.group);
+            };
+        });
+    }
+
+    function selectM1Card(id) {
+        document.querySelectorAll('.drag-item').forEach(el => el.classList.remove('selected-token'));
+        document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('ready-target'));
+
+        if (gameState.selectedM1Token === id) {
+            gameState.selectedM1Token = null;
+            return;
+        }
+        gameState.selectedM1Token = id;
+        const card = document.getElementById(id);
+        if (card) card.classList.add('selected-token');
+        document.querySelectorAll('.drop-zone').forEach(z => z.classList.add('ready-target'));
+    }
+
+    function handleZoneTap(targetGroup) {
+        if (gameState.selectedM1Token) {
+            placeM1Item(gameState.selectedM1Token, targetGroup);
+        }
+    }
+
+    function placeM1Item(itemId, targetGroup) {
+        const sample = m1Samples.find(s => s.id === itemId);
+        const cardEl = document.getElementById(itemId);
+        if (!sample || !cardEl || cardEl.classList.contains('used')) return;
+
+        // Clear selection UI
+        gameState.selectedM1Token = null;
+        document.querySelectorAll('.drag-item').forEach(el => el.classList.remove('selected-token'));
+        document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('ready-target'));
+
+        if (sample.group === targetGroup) {
+            playSound('correct');
+            cardEl.classList.add('used');
+            const chip = document.createElement('div');
+            chip.className = 'dropped-chip';
+            chip.textContent = '✓ ' + sample.label;
+            document.getElementById('zone-' + targetGroup).appendChild(chip);
+
+            gameState.m1PlacedCount++;
+            if (gameState.m1PlacedCount === m1Samples.length) {
+                const earned = Math.max(60, 100 - gameState.m1Mistakes * 10);
+                gameState.scores.m1 = earned;
+                updateScoreDisplays();
+                showFeedback(
+                    true,
+                    'Misi 1 Berhasil! (+' + earned + ' Poin)',
+                    'Luar biasa! Kamu berhasil membedakan alkana (ikatan tunggal), alkena (rangkap dua), dan alkuna (rangkap tiga) dengan tepat.',
+                    () => {
+                        initMission2();
+                        goToScreen('screen-mission-2');
+                    }
+                );
+            }
+        } else {
+            playSound('wrong');
+            gameState.m1Mistakes++;
+            cardEl.classList.add('shake');
+            setTimeout(() => cardEl.classList.remove('shake'), 400);
+            showFeedback(
+                false,
+                'Golongan Kurang Tepat',
+                `Sampel ${sample.label} bukan termasuk ${targetGroup.toUpperCase()}. Petunjuk: ${sample.info}`
+            );
+        }
+    }
+
+    function resetMission1() {
+        playSound('click');
+        initMission1();
+    }
+
+    /* =========================================================================
+       4. MISI 2 LOGIC: INTERACTIVE CARBON CHAIN NUMBERING (KLIK OBJEK)
+       ========================================================================= */
+    const m2Questions = [
+        {
+            type: 'ALKENA (2-metil-2-butena)',
+            prompt: 'Ketuk atom karbon rantai utama dari C1 hingga C4! Ingat: Ikatan rangkap dua (C=C) harus mendapat nomor serendah mungkin.',
+            nodes: [
+                { id: 'c1', label: 'CH₃', x: 75, y: 140 },
+                { id: 'c2', label: 'C', x: 180, y: 140 },
+                { id: 'c3', label: 'CH', x: 285, y: 140 },
+                { id: 'c4', label: 'CH₃', x: 390, y: 140 },
+                { id: 'b1', label: 'CH₃', x: 180, y: 55 } // Cabang metil di C2
+            ],
+            bonds: [
+                { from: 'c1', to: 'c2', order: 1 },
+                { from: 'c2', to: 'c3', order: 2 }, // Rangkap 2
+                { from: 'c3', to: 'c4', order: 1 },
+                { from: 'c2', to: 'b1', order: 1 }
+            ],
+            correctOrder: ['c1', 'c2', 'c3', 'c4'],
+            explanation: 'Penomoran dimulai dari ujung kiri (C1) karena ikatan rangkap berada di C2 dan cabang metil juga di C2 (2-metil-2-butena).'
+        },
+        {
+            type: 'ALKUNA (4-metil-2-pentuna)',
+            prompt: 'Ketuk 5 atom karbon rantai utama secara berurutan dari C1 ke C5! Prioritaskan nomor terkecil untuk ikatan rangkap tiga (C≡C).',
+            nodes: [
+                { id: 'c1', label: 'CH₃', x: 55, y: 150 },
+                { id: 'c2', label: 'C', x: 145, y: 150 },
+                { id: 'c3', label: 'C', x: 235, y: 150 },
+                { id: 'c4', label: 'CH', x: 325, y: 150 },
+                { id: 'c5', label: 'CH₃', x: 410, y: 150 },
+                { id: 'b1', label: 'CH₃', x: 325, y: 65 } // Cabang di C4
+            ],
+            bonds: [
+                { from: 'c1', to: 'c2', order: 1 },
+                { from: 'c2', to: 'c3', order: 3 }, // Rangkap 3
+                { from: 'c3', to: 'c4', order: 1 },
+                { from: 'c4', to: 'c5', order: 1 },
+                { from: 'c4', to: 'b1', order: 1 }
+            ],
+            correctOrder: ['c1', 'c2', 'c3', 'c4', 'c5'],
+            explanation: 'Penomoran wajib dimulai dari kiri agar ikatan rangkap tiga mendapat nomor 2 (bukan 3 dari kanan). Nama senyawanya adalah 4-metil-2-pentuna.'
+        }
+    ];
+
+    function initMission2() {
+        gameState.m2Step = 0;
+        gameState.m2Mistakes = 0;
+        renderMission2Question();
+    }
+
+    function renderMission2Question() {
+        const q = m2Questions[gameState.m2Step];
+        gameState.m2SelectedNodes = [];
+
+        document.getElementById('m2-q-num').textContent = gameState.m2Step + 1;
+        document.getElementById('m2-type-badge').textContent = q.type.split(' ')[0];
+        document.getElementById('m2-prompt').textContent = q.prompt;
+        updateM2SequenceUI();
+
+        const svg = document.getElementById('m2-svg');
+        svg.innerHTML = '';
+
+        // Draw Bonds first
+        q.bonds.forEach(b => {
+            const n1 = q.nodes.find(n => n.id === b.from);
+            const n2 = q.nodes.find(n => n.id === b.to);
+            if (!n1 || !n2) return;
+
+            if (b.order === 1) {
+                svg.appendChild(createSvgLine(n1.x, n1.y, n2.x, n2.y, '#94a3b8', 5));
+            } else if (b.order === 2) {
+                svg.appendChild(createSvgLine(n1.x, n1.y - 5, n2.x, n2.y - 5, '#fbbf24', 4));
+                svg.appendChild(createSvgLine(n1.x, n1.y + 5, n2.x, n2.y + 5, '#fbbf24', 4));
+            } else if (b.order === 3) {
+                svg.appendChild(createSvgLine(n1.x, n1.y - 7, n2.x, n2.y - 7, '#f472b6', 3.5));
+                svg.appendChild(createSvgLine(n1.x, n1.y, n2.x, n2.y, '#f472b6', 3.5));
+                svg.appendChild(createSvgLine(n1.x, n1.y + 7, n2.x, n2.y + 7, '#f472b6', 3.5));
+            }
+        });
+
+        // Draw Interactive Carbon Nodes
+        q.nodes.forEach(node => {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('class', 'carbon-node');
+            g.setAttribute('id', 'node-' + node.id);
+
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('cx', node.x);
+            circle.setAttribute('cy', node.y);
+            circle.setAttribute('r', 26);
+            circle.setAttribute('fill', '#1e293b');
+            circle.setAttribute('stroke', '#38bdf8');
+            circle.setAttribute('stroke-width', '3');
+
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('x', node.x);
+            text.setAttribute('y', node.y + 6);
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('fill', '#f8fafc');
+            text.setAttribute('font-weight', 'bold');
+            text.setAttribute('font-size', '16');
+            text.textContent = node.label;
+
+            // Badge for selected number
+            const numBg = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            numBg.setAttribute('cx', node.x + 20);
+            numBg.setAttribute('cy', node.y - 20);
+            numBg.setAttribute('r', 12);
+            numBg.setAttribute('fill', '#10b981');
+            numBg.setAttribute('id', 'badge-bg-' + node.id);
+            numBg.style.display = 'none';
+
+            const numTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            numTxt.setAttribute('x', node.x + 20);
+            numTxt.setAttribute('y', node.y - 16);
+            numTxt.setAttribute('text-anchor', 'middle');
+            numTxt.setAttribute('fill', '#ffffff');
+            numTxt.setAttribute('font-weight', 'bold');
+            numTxt.setAttribute('font-size', '12');
+            numTxt.setAttribute('id', 'badge-txt-' + node.id);
+            numTxt.style.display = 'none';
+
+            g.appendChild(circle);
+            g.appendChild(text);
+            g.appendChild(numBg);
+            g.appendChild(numTxt);
+
+            g.addEventListener('click', () => toggleCarbonNode(node.id));
+            svg.appendChild(g);
+        });
+    }
+
+    function createSvgLine(x1, y1, x2, y2, color, width) {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', x1);
+        line.setAttribute('y1', y1);
+        line.setAttribute('x2', x2);
+        line.setAttribute('y2', y2);
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-width', width);
+        line.setAttribute('stroke-linecap', 'round');
+        return line;
+    }
+
+    function toggleCarbonNode(nodeId) {
+        playSound('click');
+        const idx = gameState.m2SelectedNodes.indexOf(nodeId);
+        if (idx !== -1) {
+            // Remove this and any subsequent nodes
+            gameState.m2SelectedNodes = gameState.m2SelectedNodes.slice(0, idx);
+        } else {
+            gameState.m2SelectedNodes.push(nodeId);
+        }
+        refreshM2NodeHighlights();
+        updateM2SequenceUI();
+    }
+
+    function refreshM2NodeHighlights() {
+        const q = m2Questions[gameState.m2Step];
+        q.nodes.forEach(n => {
+            const g = document.getElementById('node-' + n.id);
+            const circle = g.querySelector('circle');
+            const bg = document.getElementById('badge-bg-' + n.id);
+            const txt = document.getElementById('badge-txt-' + n.id);
+            const pos = gameState.m2SelectedNodes.indexOf(n.id);
+
+            if (pos !== -1) {
+                circle.setAttribute('fill', '#0369a1');
+                circle.setAttribute('stroke', '#34d399');
+                bg.style.display = 'block';
+                txt.style.display = 'block';
+                txt.textContent = pos + 1;
+            } else {
+                circle.setAttribute('fill', '#1e293b');
+                circle.setAttribute('stroke', '#38bdf8');
+                bg.style.display = 'none';
+                txt.style.display = 'none';
+            }
+        });
+    }
+
+    function updateM2SequenceUI() {
+        const el = document.getElementById('m2-sequence-display');
+        if (gameState.m2SelectedNodes.length === 0) {
+            el.textContent = 'Belum ada atom dipilih (Klik atom C1)';
+            return;
+        }
+        const q = m2Questions[gameState.m2Step];
+        const labels = gameState.m2SelectedNodes.map((id, i) => {
+            const n = q.nodes.find(item => item.id === id);
+            return `C${i + 1}(${n.label})`;
+        });
+        el.textContent = labels.join(' → ');
+    }
+
+    function resetMission2Step() {
+        playSound('click');
+        gameState.m2SelectedNodes = [];
+        refreshM2NodeHighlights();
+        updateM2SequenceUI();
+    }
+
+    function checkMission2() {
+        const q = m2Questions[gameState.m2Step];
+        const isMatch =
+            gameState.m2SelectedNodes.length === q.correctOrder.length &&
+            gameState.m2SelectedNodes.every((val, idx) => val === q.correctOrder[idx]);
+
+        if (isMatch) {
+            playSound('correct');
+            const stepScore = Math.max(30, 50 - gameState.m2Mistakes * 10);
+            gameState.scores.m2 += stepScore;
+            updateScoreDisplays();
+
+            if (gameState.m2Step < m2Questions.length - 1) {
+                showFeedback(
+                    true,
+                    'Penomoran Tepat! (+' + stepScore + ' Poin)',
+                    q.explanation,
+                    () => {
+                        gameState.m2Step++;
+                        gameState.m2Mistakes = 0;
+                        renderMission2Question();
+                    }
+                );
+            } else {
+                showFeedback(
+                    true,
+                    'Misi 2 Selesai! (+' + stepScore + ' Poin)',
+                    q.explanation + ' Sekarang lanjut ke Misi 3 untuk menyusun nama IUPAC lengkap!',
+                    () => {
+                        initMission3();
+                        goToScreen('screen-mission-3');
+                    }
+                );
+            }
+        } else {
+            playSound('wrong');
+            gameState.m2Mistakes++;
+            showFeedback(
+                false,
+                'Urutan Rantai Utama Belum Tepat',
+                'Pastikan kamu memilih rantai karbon terpanjang secara berurutan dari ujung yang paling dekat dengan ikatan rangkap!'
+            );
+        }
+    }
+
+    /* =========================================================================
+       5. MISI 3 LOGIC: IUPAC NAME BUILDER (PUZZLE / PILIHAN KOMPONEN)
+       ========================================================================= */
+    const m3Questions = [
+        {
+            formulaText: 'Struktur: CH₃ - CH(CH₃) - CH₂ - CH₃',
+            instruction: 'Susun nama IUPAC senyawa alkana bercabang berikut (3 slot):',
+            slots: ['Nomor Cabang', 'Nama Cabang', 'Rantai Induk'],
+            correctTokens: ['2-', 'metil', 'butana'],
+            options: ['2-', '3-', 'metil', 'etil', 'butana', 'pentana'],
+            explanation: 'Rantai terpanjang terdiri dari 4 atom C (butana). Cabang metil (-CH₃) terikat pada atom C nomor 2 dari kiri, sehingga namanya 2-metilbutana.'
+        },
+        {
+            formulaText: 'Struktur: CH₂ = CH - CH(CH₃) - CH₃',
+            instruction: 'Susun nama IUPAC senyawa alkena bercabang berikut (4 slot):',
+            slots: ['Nomor Cabang', 'Nama Cabang', 'Posisi Rangkap', 'Rantai Induk'],
+            correctTokens: ['3-', 'metil-', '1-', 'butena'],
+            options: ['2-', '3-', 'metil-', '1-', '2-', 'butena'],
+            explanation: 'Penomoran dimulai dari ujung kiri agar ikatan rangkap dua berada di C1 (1-butena). Gugus metil berada di C3. Nama IUPAC: 3-metil-1-butena.'
+        }
+    ];
+
+    function initMission3() {
+        gameState.m3Step = 0;
+        gameState.m3Mistakes = 0;
+        renderMission3Question();
+    }
+
+    function renderMission3Question() {
+        const q = m3Questions[gameState.m3Step];
+        gameState.m3ChosenTokens = [];
+
+        document.getElementById('m3-q-num').textContent = gameState.m3Step + 1;
+        document.getElementById('m3-hint-formula').textContent = q.formulaText;
+        document.getElementById('m3-instruction').textContent = q.instruction;
+
+        renderM3Diagram(gameState.m3Step);
+        renderM3Slots();
+        renderM3Options();
+    }
+
+    function renderM3Diagram(stepIdx) {
+        const svg = document.getElementById('m3-svg');
+        svg.innerHTML = '';
+
+        if (stepIdx === 0) {
+            // 2-metilbutana diagram
+            const nodes = [
+                { label: 'CH₃', x: 75, y: 155, num: '1' },
+                { label: 'CH', x: 180, y: 155, num: '2' },
+                { label: 'CH₂', x: 285, y: 155, num: '3' },
+                { label: 'CH₃', x: 390, y: 155, num: '4' },
+                { label: 'CH₃', x: 180, y: 65, num: 'cabang' }
+            ];
+            svg.appendChild(createSvgLine(75, 155, 390, 155, '#94a3b8', 5));
+            svg.appendChild(createSvgLine(180, 155, 180, 65, '#38bdf8', 5));
+            nodes.forEach(n => drawStaticAtom(svg, n.x, n.y, n.label, n.num === 'cabang' ? '#0284c7' : '#1e293b'));
+        } else {
+            // 3-metil-1-butena diagram
+            const nodes = [
+                { label: 'CH₂', x: 75, y: 155, num: '1' },
+                { label: 'CH', x: 180, y: 155, num: '2' },
+                { label: 'CH', x: 285, y: 155, num: '3' },
+                { label: 'CH₃', x: 390, y: 155, num: '4' },
+                { label: 'CH₃', x: 285, y: 65, num: 'cabang' }
+            ];
+            svg.appendChild(createSvgLine(75, 150, 180, 150, '#fbbf24', 4));
+            svg.appendChild(createSvgLine(75, 160, 180, 160, '#fbbf24', 4));
+            svg.appendChild(createSvgLine(180, 155, 390, 155, '#94a3b8', 5));
+            svg.appendChild(createSvgLine(285, 155, 285, 65, '#38bdf8', 5));
+            nodes.forEach(n => drawStaticAtom(svg, n.x, n.y, n.label, n.num === 'cabang' ? '#0284c7' : '#1e293b'));
+        }
+    }
+
+    function drawStaticAtom(svg, x, y, label, fill) {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', x);
+        c.setAttribute('cy', y);
+        c.setAttribute('r', 27);
+        c.setAttribute('fill', fill);
+        c.setAttribute('stroke', '#38bdf8');
+        c.setAttribute('stroke-width', '2.5');
+
+        const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', x);
+        t.setAttribute('y', y + 6);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('fill', '#ffffff');
+        t.setAttribute('font-weight', 'bold');
+        t.setAttribute('font-size', '15');
+        t.textContent = label;
+
+        svg.appendChild(c);
+        svg.appendChild(t);
+    }
+
+    function renderM3Slots() {
+        const q = m3Questions[gameState.m3Step];
+        const container = document.getElementById('m3-slots');
+        container.innerHTML = '';
+
+        q.slots.forEach((slotName, idx) => {
+            const box = document.createElement('div');
+            const val = gameState.m3ChosenTokens[idx];
+            box.className = 'slot-box' + (val ? ' filled' : '');
+            box.textContent = val ? val : `[${slotName}]`;
+            container.appendChild(box);
+        });
+    }
+
+    function renderM3Options() {
+        const q = m3Questions[gameState.m3Step];
+        const container = document.getElementById('m3-tokens');
+        container.innerHTML = '';
+
+        q.options.forEach((optText, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-outline';
+            btn.style.padding = '1.2% 2%';
+            btn.textContent = optText;
+            btn.onclick = () => {
+                playSound('click');
+                if (gameState.m3ChosenTokens.length < q.slots.length) {
+                    gameState.m3ChosenTokens.push(optText);
+                    renderM3Slots();
+                }
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    function resetMission3Step() {
+        playSound('click');
+        gameState.m3ChosenTokens = [];
+        renderM3Slots();
+    }
+
+    function checkMission3() {
+        const q = m3Questions[gameState.m3Step];
+        if (gameState.m3ChosenTokens.length < q.correctTokens.length) {
+            playSound('wrong');
+            showFeedback(false, 'Slot Belum Lengkap', 'Silakan lengkapi seluruh slot komponen nama IUPAC terlebih dahulu.');
+            return;
+        }
+
+        const isCorrect = gameState.m3ChosenTokens.every((val, i) => val === q.correctTokens[i]);
+        if (isCorrect) {
+            playSound('correct');
+            const stepScore = Math.max(30, 50 - gameState.m3Mistakes * 10);
+            gameState.scores.m3 += stepScore;
+            updateScoreDisplays();
+
+            if (gameState.m3Step < m3Questions.length - 1) {
+                showFeedback(
+                    true,
+                    'Nama IUPAC Benar! (+' + stepScore + ' Poin)',
+                    q.explanation,
+                    () => {
+                        gameState.m3Step++;
+                        gameState.m3Mistakes = 0;
+                        renderMission3Question();
+                    }
+                );
+            } else {
+                showFeedback(
+                    true,
+                    'Sempurna! Semua Misi Tuntas (+' + stepScore + ' Poin)',
+                    q.explanation,
+                    () => finishGame()
+                );
+            }
+        } else {
+            playSound('wrong');
+            gameState.m3Mistakes++;
+            showFeedback(
+                false,
+                'Susunan Nama Belum Tepat',
+                `Susunanmu: "${gameState.m3ChosenTokens.join('')}". Ingat aturan IUPAC: sebutkan nomor cabang, nama cabang alkil, posisi ikatan rangkap (jika ada), lalu nama rantai induk!`
+            );
+        }
+    }
+
+    /* =========================================================================
+       6. FINAL RESULT SCREEN
+       ========================================================================= */
+    function finishGame() {
+        playSound('win');
+        const total = getTotalScore();
+        document.getElementById('final-score-value').textContent = total;
+        document.getElementById('res-m1').textContent = gameState.scores.m1;
+        document.getElementById('res-m2').textContent = gameState.scores.m2;
+        document.getElementById('res-m3').textContent = gameState.scores.m3;
+
+        let grade = 'Penjelajah Pemula';
+        if (total >= 280) grade = 'Master Tatanama Hidrokarbon 🏆';
+        else if (total >= 220) grade = 'Analis Kimia Unggul ⭐';
+        else grade = 'Praktisi Kimia Hidrokarbon 👍';
+
+        document.getElementById('res-grade').textContent = grade;
+        goToScreen('screen-result');
+    }
+</script>
+</body>
+</html>
